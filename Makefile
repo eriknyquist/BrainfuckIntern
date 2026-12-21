@@ -4,6 +4,10 @@ SRC_ROOT := source
 X64_CC := x86_64-w64-mingw32-gcc
 X86_CC := i686-w64-mingw32-gcc
 
+# Use MinGW's own C99-compliant printf family instead of the old msvcrt.dll
+# one, which doesn't support %zu (needed for size_t in log messages)
+WIN_FLAGS := -D__USE_MINGW_ANSI_STDIO=1
+
 WIN_BUILD := windows_build
 X64_DIR := $(WIN_BUILD)/x86_64
 X86_DIR := $(WIN_BUILD)/i686
@@ -50,12 +54,12 @@ x64_dir:
 x86_dir:
 	[ -d $(X86_DIR) ] || mkdir -p $(X86_DIR)
 
-windows_x64: CFLAGS += -O3
+windows_x64: CFLAGS += -O3 $(WIN_FLAGS)
 windows_x64: CC := $(X64_CC)
 windows_x64: $(BUILD_OUTPUT) x64_dir
 	cp $(BUILD_OUTPUT).exe $(X64_DIR)/$(PROGNAME).exe
 
-windows_x86: CFLAGS += -O3
+windows_x86: CFLAGS += -O3 $(WIN_FLAGS)
 windows_x86: CC := $(X86_CC)
 windows_x86: $(BUILD_OUTPUT) x86_dir
 	cp $(BUILD_OUTPUT).exe $(X86_DIR)/$(PROGNAME).exe

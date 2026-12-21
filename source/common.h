@@ -86,8 +86,16 @@ uint64_t ms_since_epoch(void);
  * @param ...      any arguments for the format string
  */
 #if defined(__GNUC__)
-// Lets GCC/Clang check bfi_log format strings against their arguments, like printf
+/* Lets GCC/Clang check bfi_log format strings against their arguments, like
+ * printf. On MinGW, __MINGW_PRINTF_FORMAT names the printf rules actually in
+ * use: gnu_printf when __USE_MINGW_ANSI_STDIO is set (as the Makefile does
+ * for Windows builds), otherwise ms_printf, for the old msvcrt.dll printf,
+ * which doesn't support %zu, so the compiler warns about it */
+#if defined(__MINGW_PRINTF_FORMAT)
+__attribute__((format(__MINGW_PRINTF_FORMAT, 1, 2)))
+#else
 __attribute__((format(printf, 1, 2)))
+#endif
 #endif
 void bfi_log(const char* format, ...);
 
