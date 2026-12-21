@@ -442,7 +442,8 @@ int main(int argc, char *argv[])
 
     uint64_t ms_elapsed = ms_since_epoch() - start_time;
     double seconds_elapsed = (((double) ms_elapsed) / 1000.0);
-    uint64_t ex_per_sec = (output->num_bf_programs / ms_elapsed) * 1000u;
+    // Multiply before dividing to keep precision; avoid dividing by zero on very short runs
+    uint64_t ex_per_sec = (0u == ms_elapsed) ? 0u : ((output->num_bf_programs * 1000u) / ms_elapsed);
 
     printf("\n\nTotal runtime                      : %.2f seconds\n", seconds_elapsed);
     // Print seed again, so it's easy to grab after evolution has finished

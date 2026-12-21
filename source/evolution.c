@@ -115,6 +115,9 @@ static bf_program_t *_best_item;
 
 static bool _penalize_length = false;
 
+// Number of BF programs executed (assessed against the test cases) so far
+static uint64_t _num_assessed = 0u;
+
 
 #if WINDOWS
 BOOL WINAPI win_sighandler(DWORD type)
@@ -169,6 +172,8 @@ static uint64_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
 {
     // Error part of the score (see FITNESS_ERROR)
     uint32_t error = 0u;
+
+    _num_assessed++;
 
     for (unsigned int i = 0u; i < _num_testcases; i++)
     {
@@ -630,6 +635,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     }
 
     _testcases = testcases;
+    _num_assessed = 0u;
     _num_testcases = num_testcases;
     _elite_border = (unsigned int) (((float) config->population_size) * config->elitism);
 
@@ -768,7 +774,9 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     }
 
     // populate output
-    output->num_bf_programs = config->population_size * _generation;
+    /* Count the programs actually executed: programs copied unchanged into the
+     * next generation are not run again */
+    output->num_bf_programs = _num_assessed;
     (void) memcpy(output->bf_program, _best_item->text, _best_item->program_len + 1u);
 
     free(_population);
