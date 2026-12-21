@@ -18,7 +18,7 @@
 #include "evolution.h"
 #include "common.h"
 
-#define VERSION                 ("2.3")
+#define VERSION                 ("2.4")
 
 #define DEFAULT_CROSSOVER       (0.5f)
 #define DEFAULT_ELITISM         (0.5f)
