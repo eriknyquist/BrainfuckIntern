@@ -186,9 +186,11 @@ static int _load_testcase_from_arg(char *arg)
         // Copy input data to testcase
         while(':' != arg[pos])
         {
-            if (MAX_TESTCASE_INPUT_SIZE <= pos)
+            // Leave room for the null terminator
+            if ((int) (MAX_TESTCASE_INPUT_SIZE - 1u) <= pos)
             {
-                bfi_log("Max testcase input size (%u) exceeded", MAX_TESTCASE_INPUT_SIZE);
+                bfi_log("Max testcase input size (%u characters) exceeded",
+                        MAX_TESTCASE_INPUT_SIZE - 1u);
                 return -1;
             }
 
@@ -206,9 +208,11 @@ static int _load_testcase_from_arg(char *arg)
         // Copy output data to testcase
         while(arg[pos])
         {
-            if (MAX_TESTCASE_OUTPUT_SIZE <= (pos - output_skip))
+            // Leave room for the null terminator
+            if ((int) (MAX_TESTCASE_OUTPUT_SIZE - 1u) <= (pos - output_skip))
             {
-                bfi_log("Max testcase output size (%u) exceeded", MAX_TESTCASE_OUTPUT_SIZE);
+                bfi_log("Max testcase output size (%u characters) exceeded",
+                        MAX_TESTCASE_OUTPUT_SIZE - 1u);
                 return -1;
             }
 
@@ -226,9 +230,11 @@ static int _load_testcase_from_arg(char *arg)
 
         while(arg[pos])
         {
-            if (MAX_TESTCASE_OUTPUT_SIZE <= pos)
+            // Leave room for the null terminator
+            if ((int) (MAX_TESTCASE_OUTPUT_SIZE - 1u) <= pos)
             {
-                bfi_log("Max testcase output size (%u) exceeded", MAX_TESTCASE_OUTPUT_SIZE);
+                bfi_log("Max testcase output size (%u characters) exceeded",
+                        MAX_TESTCASE_OUTPUT_SIZE - 1u);
                 return -1;
             }
 
