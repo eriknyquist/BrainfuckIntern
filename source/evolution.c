@@ -31,8 +31,15 @@
 // If a BF program executes more than this many instructions, it will be considered timed out
 #define MAX_INSTRUCTIONS_EXEC (10000)
 
-// Size of a single BF program in the population
-#define BF_PROG_SIZE_BYTES (sizeof(bf_program_t) + config->max_program_size + 1u)
+// Alignment required by bf_program_t (8 bytes on 64-bit, due to its size_t member)
+#define BF_PROG_ALIGN (_Alignof(bf_program_t))
+
+// Round 'n' up to the next multiple of BF_PROG_ALIGN (a power of 2)
+#define BF_PROG_ALIGN_UP(n) (((n) + BF_PROG_ALIGN - 1u) & ~(BF_PROG_ALIGN - 1u))
+
+/* Size of a single BF program in the population. Programs are packed back to
+ * back in one buffer, so the stride is rounded up to keep each one aligned. */
+#define BF_PROG_SIZE_BYTES BF_PROG_ALIGN_UP(sizeof(bf_program_t) + config->max_program_size + 1u)
 
 // Convert a population index to a pointer to the corresponding BF program
 #define BF_PROG_INDEX(i) ((bf_program_t *) (((uint8_t *) _population) + (BF_PROG_SIZE_BYTES * (i))))
