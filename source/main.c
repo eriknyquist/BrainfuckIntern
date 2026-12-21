@@ -62,7 +62,13 @@ void help_text(char *arg0)
     printf("-e <elitism>       Defines how many of the best Brainfuck programs are\n"
            "                   selected from the population for each cycle of the\n"
            "                   evolution process, for breeding & mutation (0.0 to\n"
-           "                   1.0, e.g. 0.25 means the top 25%% will be selected).\n"
+           "                   1.0, e.g. 0.25 means the top 25%% will be selected,\n"
+           "                   and at least 1 program is always selected).\n"
+           "                   Each selected program produces 2 new programs for the\n"
+           "                   next cycle; the rest of the next cycle is filled with\n"
+           "                   the next-best programs, unchanged. Values above 0.5\n"
+           "                   behave the same as 0.5, since by then the new\n"
+           "                   programs fill the whole population.\n"
            "                   Default is %.2f.\n\n", DEFAULT_ELITISM);
 
     printf("-c <crossover>     Defines how many of the selected 'elite' Brainfuck\n"
@@ -73,7 +79,7 @@ void help_text(char *arg0)
 
     printf("-m <mutation>      Defines how many of the selected 'elite' Brainfuck\n"
            "                   programs will be randomly mutated (0.0 to 1.0, e.g.\n"
-           "                   0.44 means 44%% of elite programs will be mutated.\n"
+           "                   0.44 means 44%% of elite programs will be mutated).\n"
            "                   Default is %.2f.\n\n",
            DEFAULT_MUTATION);
 

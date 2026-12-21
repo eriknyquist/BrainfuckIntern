@@ -565,9 +565,11 @@ static int _evolve(evolution_config_t *config)
         }
     }
 
-    /* If finished evolution, and there are still items remaining in the active
-     * population that we didn't get to, then just copy them over as-is to the
-     * next population */
+    /* If the elite have been used up and the next population still has room,
+     * fill it with the programs ranked just below the elite, copied over
+     * unchanged. Only offspring of the elite are bred and mutated: these
+     * survivors keep their (still correct) fitness, and stay available as
+     * tournament partners for breeding. */
     int next_remaining = config->population_size - nextpos;
     if (0 < next_remaining)
     {
@@ -580,20 +582,8 @@ static int _evolve(evolution_config_t *config)
             copy_count = active_remaining;
         }
 
-
-        // Mutate organisms before copying
-        for (int i = copy_index; i < copy_index + copy_count; i++)
-        {
-            if (randfloat() <= config->mutation)
-            {
-                if (_mutate(config, ACTIVE_POP(i)) < 0)
-                {
-                    return -1;
-                }
-            }
-        }
-
         memcpy(NEXT_POP(nextpos), ACTIVE_POP(copy_index), BF_PROG_SIZE_BYTES * copy_count);
+
         nextpos += copy_count;
 
         /* If we still haven't filled up the next population, then generate some
@@ -640,6 +630,13 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     _testcases = testcases;
     _num_testcases = num_testcases;
     _elite_border = (unsigned int) (((float) config->population_size) * config->elitism);
+
+    /* Only the elite produce new programs, so with no elite the population
+     * would never change: always select at least 1 */
+    if (0u == _elite_border)
+    {
+        _elite_border = 1u;
+    }
 
     // Account for null terminator
     config->max_program_size -= 1u;
