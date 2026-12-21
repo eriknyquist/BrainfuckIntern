@@ -21,6 +21,23 @@
 
 static int stack[STACK_SIZE];
 
+/* The tape is static (zeroed at startup) rather than cleared in full for
+ * every run: most programs only touch a few cells, and clearing all
+ * TAPE_SIZE bytes each time used to dominate the runtime. Instead, each run
+ * records the lowest and highest cell it wrote to, and the next run clears
+ * just that range before starting. dirty_lo > dirty_hi means nothing was
+ * written. */
+static unsigned char tape[TAPE_SIZE];
+static int dirty_lo = TAPE_SIZE;
+static int dirty_hi = -1;
+
+// Record a write to cell 'i' (which must be a valid index)
+#define mark_dirty(i)                \
+    do {                             \
+        if ((i) < dirty_lo) dirty_lo = (i); \
+        if ((i) > dirty_hi) dirty_hi = (i); \
+    } while (0)
+
 static unsigned int pos;
 static const char *syms = "+-<>.[],";
 
@@ -108,8 +125,6 @@ static int count_dupes_ahead(char *s)
 int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t max_output,
                  int max_instructions)
 {
-    unsigned char tape[TAPE_SIZE];
-
     int depth = 0;
 
     /* No. of instructions executed */
@@ -129,7 +144,15 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
 
     int dupes;
 
-    memset(tape, 0, TAPE_SIZE);
+    /* Clear only the cells the previous run wrote to. Doing this here, rather
+     * than at the end of a run, covers every early return below */
+    if (dirty_lo <= dirty_hi)
+    {
+        memset(tape + dirty_lo, 0, (size_t) (dirty_hi - dirty_lo + 1));
+    }
+
+    dirty_lo = TAPE_SIZE;
+    dirty_hi = -1;
     pos = 0;
 
     for(i = 0, ep = 0; prog[i]; i++, ep++)
@@ -151,6 +174,7 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
 
                 dupes = count_dupes_ahead(prog + i);
                 tape[p] = (tape[p] + dupes + 1) % 256;
+                mark_dirty(p);
                 i += dupes;
                 break;
             }
@@ -164,6 +188,7 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
                 dupes = count_dupes_ahead(prog + i);
                 // Unsigned arithmetic wraps modulo 256, matching standard BF cells
                 tape[p] = (unsigned char)(tape[p] - (dupes + 1));
+                mark_dirty(p);
 
                 i += dupes;
                 break;
@@ -210,6 +235,7 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
                 }
 
                 tape[p] = input[in++];
+                mark_dirty(p);
                 break;
             }
             case '[':
