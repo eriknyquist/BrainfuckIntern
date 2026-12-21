@@ -24,51 +24,76 @@ int optopt;
 char *optarg;
 
 /*
- * Returns 1 if the string at argv[index] follows a valid option flag that
- * requires an argument, 0 otherwise
+ * Returns 1 if 'arg' is an option group (e.g. "-q" or "-qe0.5"), using the
+ * same test as portable_getopt, 0 otherwise
  */
-static int is_optarg(char *argv[], int index, const char *optstring)
+static int is_option(const char *arg)
 {
-    if (index == 1) {
-        return 0;
-    }
-
-    if (argv[index - 1][0] != '-') {
-        return 0;
-    }
-
-    char opt_test = argv[index - 1][1];
-    if (opt_test == '\0') {
-        return 0;
-    }
-
-    char *opt = strchr(optstring, opt_test);
-    if (opt == NULL) {
-        return 0;
-    }
-
-    return opt[1] == ':';
+    return (arg[0] == '-') && isalnum((unsigned char) arg[1]);
 }
 
 /*
- * Find any arguments that do not follow an option flag requiring an argument,
- * and shift them to the end of the argument list
+ * Returns 1 if the option group 'arg' ends with an option that takes its
+ * argument from the next element of argv (e.g. "-e" or "-qe"), 0 otherwise.
+ * An option whose argument is attached (e.g. "-e0.5") does not.
+ */
+static int takes_next_arg(const char *arg, const char *optstring)
+{
+    for (int k = 1; arg[k]; k++) {
+        if (arg[k] == ':') {
+            continue;
+        }
+
+        const char *opt = strchr(optstring, arg[k]);
+        if (opt && (opt[1] == ':')) {
+            // The rest of this element, if any, is the option's argument
+            return arg[k + 1] == '\0';
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * Move argv[i] to the end of argv, shifting the elements after it down by one
+ */
+static void move_to_end(int argc, char *argv[], int i)
+{
+    char *temp = argv[i];
+
+    for (int j = i + 1; j < argc; j++) {
+        argv[j - 1] = argv[j];
+    }
+
+    argv[argc - 1] = temp;
+}
+
+/*
+ * Move all non-option arguments to the end of the argument list, keeping
+ * their order, so that portable_getopt sees every option first. Option
+ * arguments stay with their option. Everything after "--" is a non-option;
+ * "--" itself stays between the options and the non-options.
  */
 static void shift_nonopt_args(int argc, char *argv[], const char *optstring)
 {
-    for (int i = 1; i < (argc - 1); i++) {
-        if (argv[i][0] != '-') {
-            if (is_optarg(argv, i, optstring)) {
-                continue;
-            }
+    // argv[end..argc-1] holds the non-options moved so far
+    int end = argc;
+    int after_dashdash = 0;
+    int i = 1;
 
-            char *temp = argv[i];
+    while (i < end) {
+        char *arg = argv[i];
 
-            for (int j = i + 1; j < argc; j++) {
-                argv[j - 1] = argv[j];
-            }
-
-            argv[argc - 1] = temp;
+        if (!after_dashdash && (strcmp(arg, "--") == 0)) {
+            after_dashdash = 1;
+            i++;
+        } else if (!after_dashdash && is_option(arg)) {
+            // Skip the option, and its argument if that is the next element
+            i += 1 + takes_next_arg(arg, optstring);
+        } else {
+            // Non-option: move it to the end; argv[i] is now the next element
+            move_to_end(argc, argv, i);
+            end--;
         }
     }
 }
