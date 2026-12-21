@@ -265,8 +265,12 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
     /* int, not char: portable_getopt returns -1 when done, which a char can't
      * hold on platforms where char is unsigned (e.g. ARM Linux) */
     int c;
+    const char *optstring = "hqae:c:m:s:o:l:r:";
 
-    while ((c = portable_getopt(argc, argv, "hqae:c:m:s:o:l:r:")) != -1)
+    // Report option errors here (below), not from inside portable_getopt
+    opterr = 0;
+
+    while ((c = portable_getopt(argc, argv, optstring)) != -1)
     {
         switch (c)
         {
@@ -303,9 +307,10 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
                     return -1;
                 }
 
-                if (popsize <= 1)
+                if (popsize < MIN_POPULATION_SIZE)
                 {
-                    bfi_log("Invalid size provided for -s option, must be greater than 1\n");
+                    bfi_log("Invalid size provided for -s option, must be %d or greater",
+                            MIN_POPULATION_SIZE);
                     return -1;
                 }
 
@@ -378,9 +383,16 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
                 break;
 
             case '?':
-                bfi_log("Unrecognized option '%c'", c);
+                // optopt holds the option character that caused the error
+                if (strchr(optstring, optopt) && (':' != optopt))
+                {
+                    bfi_log("Option -%c requires a value", optopt);
+                }
+                else
+                {
+                    bfi_log("Unrecognized option -%c", optopt);
+                }
                 return -1;
-                break;
         }
     }
 

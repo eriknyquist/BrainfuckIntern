@@ -23,6 +23,11 @@ int opterr = 1;
 int optopt;
 char *optarg;
 
+/* Index in argv of the first non-option argument, after shift_nonopt_args has
+ * moved them all to the end. An option's argument is never taken from here
+ * on, so "prog A -e" is an error (missing argument) rather than "-e A". */
+static int nonopt_start;
+
 /*
  * Returns 1 if 'arg' is an option group (e.g. "-q" or "-qe0.5"), using the
  * same test as portable_getopt, 0 otherwise
@@ -73,8 +78,10 @@ static void move_to_end(int argc, char *argv[], int i)
  * their order, so that portable_getopt sees every option first. Option
  * arguments stay with their option. Everything after "--" is a non-option;
  * "--" itself stays between the options and the non-options.
+ *
+ * Returns the index of the first non-option argument (argc if there are none).
  */
-static void shift_nonopt_args(int argc, char *argv[], const char *optstring)
+static int shift_nonopt_args(int argc, char *argv[], const char *optstring)
 {
     // argv[end..argc-1] holds the non-options moved so far
     int end = argc;
@@ -96,6 +103,8 @@ static void shift_nonopt_args(int argc, char *argv[], const char *optstring)
             end--;
         }
     }
+
+    return end;
 }
 
 int portable_getopt(int argc, char *argv[], const char *optstring)
@@ -110,7 +119,7 @@ int portable_getopt(int argc, char *argv[], const char *optstring)
         optpos = 1;
 
         /* Move all non-option arguments to the end */
-        shift_nonopt_args(argc, argv, optstring);
+        nonopt_start = shift_nonopt_args(argc, argv, optstring);
     }
 
     arg = argv[optind];
@@ -132,7 +141,7 @@ int portable_getopt(int argc, char *argv[], const char *optstring)
                 optind++;
                 optpos = 1;
                 return optopt;
-            } else if (argv[optind + 1]) {
+            } else if (argv[optind + 1] && ((optind + 1) < nonopt_start)) {
                 optarg = (char *)argv[optind + 1];
                 optind += 2;
                 optpos = 1;

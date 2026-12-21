@@ -67,6 +67,10 @@
 typedef struct
 {
     uint64_t fitness;
+
+    // Order in which programs were assessed (higher is newer); breaks fitness ties
+    uint64_t born;
+
     size_t program_len;
     char text[];
 } bf_program_t;
@@ -151,6 +155,20 @@ static int _cmporgs(const void *a, const void *b)
         return -1;
     }
 
+    /* Equal fitness: newer programs sort first. Without this, when many
+     * programs tie (e.g. early on, when they all fail), the same program
+     * stays at the top every generation and is picked as a parent over and
+     * over. Preferring the newer one lets the population drift across ties
+     * instead of getting stuck. */
+    if (pa->born < pb->born)
+    {
+        return 1;
+    }
+    else if (pa->born > pb->born)
+    {
+        return -1;
+    }
+
     return 0;
 }
 
@@ -174,6 +192,7 @@ static uint64_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
     uint32_t error = 0u;
 
     _num_assessed++;
+    prog->born = _num_assessed;
 
     for (unsigned int i = 0u; i < _num_testcases; i++)
     {
@@ -622,6 +641,13 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     if ((size_t) MIN_MAX_PROGRAM_SIZE > config->max_program_size)
     {
         bfi_log("Max. BF program size must be at least %d", MIN_MAX_PROGRAM_SIZE);
+        return -1;
+    }
+
+    // Below this, no new programs could ever be added, so nothing would evolve
+    if ((uint32_t) MIN_POPULATION_SIZE > config->population_size)
+    {
+        bfi_log("Population size must be at least %d", MIN_POPULATION_SIZE);
         return -1;
     }
 

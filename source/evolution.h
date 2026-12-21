@@ -19,6 +19,10 @@
  * max_program_size is reserved for the null terminator */
 #define MIN_MAX_PROGRAM_SIZE      (BF_MIN_PROG_SIZE + 1)
 
+/* Smallest allowed evolution_config_t.population_size: each generation keeps
+ * the best program and adds at least 2 new ones */
+#define MIN_POPULATION_SIZE       (3)
+
 #include <stdint.h>
 #include <stdbool.h>
 
