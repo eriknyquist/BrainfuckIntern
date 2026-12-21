@@ -161,14 +161,8 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
                 }
 
                 dupes = count_dupes_ahead(prog + i);
-                if (tape[p] < (dupes + 1))
-                {
-                    tape[p] = 255 - ((dupes + 1) % 256);
-                }
-                else
-                {
-                    tape[p] -= (dupes + 1);
-                }
+                // Unsigned arithmetic wraps modulo 256, matching standard BF cells
+                tape[p] = (unsigned char)(tape[p] - (dupes + 1));
 
                 i += dupes;
                 break;
