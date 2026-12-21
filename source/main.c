@@ -436,6 +436,7 @@ int main(int argc, char *argv[])
     int ret = evolve_bf_program(_testcases, _num_testcases, &config, output);
     if (0 != ret)
     {
+        free(output);
         return ret;
     }
 
@@ -453,7 +454,8 @@ int main(int argc, char *argv[])
 
     printf("Total BF programs created/executed : %s (%s per second)\n", countbuf, ratebuf);
     printf("random seed                        : %u\n", seedval);
-    printf("Best BF program                    : %s\n\n", output->bf_program);
+    printf("Best BF program                    : %s\n\n", ('\0' == output->bf_program[0]) ?
+           "(none, stopped before the first generation finished)" : output->bf_program);
 
     free(output);
 }
