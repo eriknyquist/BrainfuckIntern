@@ -79,7 +79,13 @@ with no arguments to see usage information:
     -e <elitism>       Defines how many of the best Brainfuck programs are
                        selected from the population for each cycle of the
                        evolution process, for breeding & mutation (0.0 to
-                       1.0, e.g. 0.25 means the top 25% will be selected).
+                       1.0, e.g. 0.25 means the top 25% will be selected,
+                       and at least 1 program is always selected).
+                       Each selected program produces 2 new programs for the
+                       next cycle; the rest of the next cycle is filled with
+                       the next-best programs, unchanged. Values above 0.5
+                       behave the same as 0.5, since by then the new
+                       programs fill the whole population.
                        Default is 0.50.
     
     -c <crossover>     Defines how many of the selected 'elite' Brainfuck
@@ -90,7 +96,7 @@ with no arguments to see usage information:
     
     -m <mutation>      Defines how many of the selected 'elite' Brainfuck
                        programs will be randomly mutated (0.0 to 1.0, e.g.
-                       0.44 means 44% of elite programs will be mutated.
+                       0.44 means 44% of elite programs will be mutated).
                        Default is 1.00.
     
     -s <size>          Defines the number of Brainfuck programs in the
@@ -116,7 +122,10 @@ with no arguments to see usage information:
     
     -a                 Optimize for shorter Brainfuck programs throughout the
                        entire evolution process (instead of only after all
-                       test cases are passing, which is default behaviour
+                       test cases are passing, which is default behaviour).
+                       Length is only used to choose between programs that
+                       are equally correct: a shorter program never wins
+                       over a more correct one.
     
     -h                 Show this text and exit.
     

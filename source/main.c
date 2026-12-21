@@ -108,7 +108,10 @@ void help_text(char *arg0)
 
     printf("-a                 Optimize for shorter Brainfuck programs throughout the\n"
            "                   entire evolution process (instead of only after all\n"
-           "                   test cases are passing, which is default behaviour\n\n");
+           "                   test cases are passing, which is default behaviour).\n"
+           "                   Length is only used to choose between programs that\n"
+           "                   are equally correct: a shorter program never wins\n"
+           "                   over a more correct one.\n\n");
 
     printf("-h                 Show this text and exit.\n\n");
 

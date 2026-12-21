@@ -53,12 +53,20 @@
 #define MINVAL(x, y) (((x) < (y)) ? x : y)
 
 
+/* A fitness score is 64 bits: the error (how far the program's output is from
+ * the test cases) in the high 32 bits, and the program length (if length is
+ * being penalized, otherwise 0) in the low 32 bits. Comparing two scores
+ * therefore compares the error first, and only uses length to break ties, so
+ * a shorter program can never beat a more correct one. */
+#define FITNESS_ERROR(f)     ((uint32_t) ((f) >> 32))
+#define FITNESS_WORST        (UINT64_MAX)
+
 /**
  * Holds the text for a single BF program, + a fitness score (lower is better)
  */
 typedef struct
 {
-    uint32_t fitness;
+    uint64_t fitness;
     size_t program_len;
     char text[];
 } bf_program_t;
@@ -150,10 +158,11 @@ static void _sort_active_population(evolution_config_t *config)
 }
 
 // Assess the fitness of a BF program by running all provided test cases.
-// Lower scores are better, 0 is a perfect score.
-static uint32_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
+// Lower scores are better; an error of 0 means all test cases pass.
+static uint64_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
 {
-    uint32_t fitness = 0u;
+    // Error part of the score (see FITNESS_ERROR)
+    uint32_t error = 0u;
 
     for (unsigned int i = 0u; i < _num_testcases; i++)
     {
@@ -163,7 +172,7 @@ static uint32_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
 
         if (len <= 0)
         {
-            fitness += UINT32_MAX / _num_testcases;
+            error += UINT32_MAX / _num_testcases;
             continue;
         }
 
@@ -176,13 +185,13 @@ static uint32_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
         {
             uint32_t diff = (uint32_t) abs(((int) _testcases[i].output_size) - len);
             uint32_t fitness_add = (diff * 1000000u);
-            if (fitness <= (UINT32_MAX - fitness_add))
+            if (error <= (UINT32_MAX - fitness_add))
             {
-                fitness += fitness_add;
+                error += fitness_add;
             }
             else
             {
-                fitness = UINT32_MAX;
+                error = UINT32_MAX;
             }
         }
 
@@ -196,20 +205,23 @@ static uint32_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
             char b = output[j];
             //uint32_t fitness_add = (uint32_t) (abs(a - b) * ((smallest_size - j) + 1)) * 1000u;
             uint32_t fitness_add = (uint32_t) (abs(a - b) * 1000u);
-            if (fitness <= (UINT32_MAX - fitness_add))
+            if (error <= (UINT32_MAX - fitness_add))
             {
-                fitness += fitness_add;
+                error += fitness_add;
             }
             else
             {
-                fitness = UINT32_MAX;
+                error = UINT32_MAX;
             }
         }
     }
 
-    if (penalize_length && (fitness <= (UINT32_MAX - prog->program_len)))
+    uint64_t fitness = ((uint64_t) error) << 32;
+
+    // Length goes in the low 32 bits, so it only breaks ties between equal errors
+    if (penalize_length)
     {
-        fitness += prog->program_len;
+        fitness |= (uint64_t) MINVAL(prog->program_len, (size_t) UINT32_MAX);
     }
 
     return fitness;
@@ -665,7 +677,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
 
     // Pre-calculate pointer to best item buffer
     _best_item = (bf_program_t *) (((uint8_t *) _population) + (BF_PROG_SIZE_BYTES * config->population_size * 2));
-    _best_item->fitness = 0xffffffffu;
+    _best_item->fitness = FITNESS_WORST;
 
     // Generate initial population of completely random BF programs
     for (unsigned int i = 0; i < config->population_size; i++)
@@ -705,19 +717,18 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
 
             if (!config->quiet)
             {
-                bfi_log("(stage %d) gen. #%u, fitness %u, %s", ((int) optimizing) + 1, _generation,
-                                                               _best_item->fitness, _best_item->text);
+                bfi_log("(stage %d) gen. #%u, fitness %u, length %zu, %s", ((int) optimizing) + 1,
+                        _generation, FITNESS_ERROR(_best_item->fitness), _best_item->program_len,
+                        _best_item->text);
                 fflush(stdout);
             }
         }
 
         _generation++;
 
-	uint32_t target_fitness = (config->always_penalize_length) ? _best_item->program_len : 0u;
-
-        if ((target_fitness == _best_item->fitness) && !optimizing)
+        if ((0u == FITNESS_ERROR(_best_item->fitness)) && !optimizing)
         {
-            // If fitness reached 0, check if we need to do any optimzation passes
+            // If all test cases pass, check if we need to do any optimzation passes
             if (0 == config->num_optimization_gens)
             {
                 _stopped = true;
@@ -742,7 +753,9 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
                 // Re-sort
                 _sort_active_population(config);
 
-                // Re-select best item
+                /* Re-select best item. Error is compared before length, and a
+                 * program with error 0 is in the population, so this one
+                 * still passes all test cases */
                 memcpy(_best_item, ACTIVE_POP(0), BF_PROG_SIZE_BYTES);
             }
         }
