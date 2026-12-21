@@ -253,7 +253,9 @@ static int _load_testcase_from_arg(char *arg)
 
 static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
 {
-    char c;
+    /* int, not char: portable_getopt returns -1 when done, which a char can't
+     * hold on platforms where char is unsigned (e.g. ARM Linux) */
+    int c;
 
     while ((c = portable_getopt(argc, argv, "hqae:c:m:s:o:l:r:")) != -1)
     {
