@@ -131,9 +131,10 @@ void hrsize (size_t size, char *buf, unsigned int bufsize)
  */
 void hrcount (uint64_t size, char *buf, unsigned int bufsize)
 {
-    static const char names[NUMNAMES] =
+    // No suffix for plain counts below 1000 ("B" would read as "billion")
+    static const char *names[NUMNAMES] =
     {
-        'E', 'P', 'T', 'G', 'M', 'K', 'B'
+        "E", "P", "T", "G", "M", "K", ""
     };
 
     uint64_t mult;
@@ -150,11 +151,11 @@ void hrcount (uint64_t size, char *buf, unsigned int bufsize)
 
         if (mult && (size % mult) == 0u)
         {
-            snprintf(buf, bufsize, "%"PRIu64"%c", size / mult, names[i]);
+            snprintf(buf, bufsize, "%"PRIu64"%s", size / mult, names[i]);
         }
         else
         {
-            snprintf(buf, bufsize, "%.1f%c", (float) size / mult, names[i]);
+            snprintf(buf, bufsize, "%.1f%s", (float) size / mult, names[i]);
         }
 
         return;
@@ -213,7 +214,8 @@ uint64_t ms_since_epoch(void)
     gettimeofday(&tv, NULL);
     uint64_t ret = tv.tv_usec;
     ret /= 1000;
-    ret += (tv.tv_sec * 1000);
+    // Multiply as 64 bits: tv_sec * 1000 overflows a 32-bit time_t
+    ret += (((uint64_t) tv.tv_sec) * 1000u);
 #endif
 
     return ret;

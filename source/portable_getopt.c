@@ -126,7 +126,7 @@ int portable_getopt(int argc, char *argv[], const char *optstring)
     if (arg && strcmp(arg, "--") == 0) {
         optind++;
         return -1;
-    } else if (!arg || arg[0] != '-' || !isalnum(arg[1])) {
+    } else if (!arg || arg[0] != '-' || !isalnum((unsigned char) arg[1])) {
         return -1;
     } else {
         char *opt = strchr(optstring, arg[optpos]);

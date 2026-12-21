@@ -16,10 +16,11 @@
 #include "common.h"
 #include "evolution.h"
 
+// For sig_atomic_t on all platforms, and signal() on Linux
+#include <signal.h>
+
 #if WINDOWS
 #include <windows.h>
-#else
-#include <signal.h>
 #endif
 
 
@@ -107,7 +108,8 @@ typedef enum {
 } mutation_e;
 
 
-static volatile bool _stopped = false;
+// Set from the Ctrl-C handler, so it must be volatile sig_atomic_t
+static volatile sig_atomic_t _stopped = 0;
 static uint32_t _elite_border = 0u;
 static uint32_t _active_pop_index = 0u;
 static uint32_t _generation = 0u;
@@ -132,7 +134,7 @@ static void sighandler(int signo)
 {
     if (signo == SIGINT) {
 #endif /* WINDOWS */
-        _stopped = true;
+        _stopped = 1;
     }
 #if WINDOWS
     return TRUE;
@@ -200,7 +202,10 @@ static uint64_t _assess_bf_program(bf_program_t *prog, bool penalize_length)
         int len = bf_interpret(prog->text, _testcases[i].input, _testcases[i].input_size,
                                output, MAX_TESTCASE_OUTPUT_SIZE - 1u, MAX_INSTRUCTIONS_EXEC);
 
-        if (len <= 0)
+        /* A program that fails, or that prints nothing when output is
+         * expected, gets the worst penalty for this test case. Printing
+         * nothing is correct when the expected output is empty. */
+        if ((len < 0) || ((0 == len) && (0u < _testcases[i].output_size)))
         {
             error = _add_error(error, UINT32_MAX / _num_testcases);
             continue;
@@ -251,9 +256,9 @@ static bf_program_t *_tournament(evolution_config_t *config)
     org = randrange(0u, config->population_size - 1u);
     best = curr = ACTIVE_POP(org);
 
-    // Run all but the last tournament match
+    // The first pick is above; pick the rest, for TOURNAMENT_SIZE picks in total
     uint32_t tournament_size = MINVAL(TOURNAMENT_SIZE, config->population_size);
-    for (uint32_t i = 1u; i <= tournament_size; i++)
+    for (uint32_t i = 1u; i < tournament_size; i++)
     {
         org = randrange(0u, config->population_size - 1u);
         curr = ACTIVE_POP(org);
@@ -310,7 +315,7 @@ static int _breed(evolution_config_t *config, bf_program_t *p1, bf_program_t *p2
     {
         int added = bf_rand_syms(c2->text + c2->program_len,
                                  BF_MIN_PROG_SIZE - c2->program_len, -1);
-        if (added < 0)
+        if (added <= 0)
         {
             bfi_log("failed to generate random BF characters");
             return -1;
@@ -419,7 +424,10 @@ static int _mutate(evolution_config_t *config, bf_program_t *org)
                 break;
             }
 
-            j = randrange_except(1u, org->program_len - 1, i - 1);
+            /* Remove the character at index i - 1, then insert it at index
+             * j - 1. j == i would put it back where it was, so exclude that
+             * (when i == program_len, i is outside j's range anyway) */
+            j = randrange_except(1u, org->program_len - 1, i);
             c = org->text[i - 1];
 
             _snip_slice(org, i - 1, 1);
@@ -427,7 +435,7 @@ static int _mutate(evolution_config_t *config, bf_program_t *org)
             if (_insert_substring(config, org, &c, 1, j - 1) < 0)
             {
                 // Not enough space to insert, error
-		bfi_log("Not enough space to insert substring");
+                bfi_log("Not enough space to insert substring");
                 return -1;
             }
 
@@ -656,7 +664,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
 #else
     if (signal(SIGINT, sighandler) == SIG_ERR) {
 #endif /* WINDOWS */
-        bfi_log("Can't catch Ctrl-C signal\n");
+        bfi_log("Can't catch Ctrl-C signal");
         return -1;
     }
 
@@ -675,7 +683,15 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     // Account for null terminator
     config->max_program_size -= 1u;
 
-    size_t alloc_size = ((config->population_size * BF_PROG_SIZE_BYTES) * 2u) + BF_PROG_SIZE_BYTES;
+    // Two populations plus the best item: make sure the total size fits in a size_t
+    uint64_t num_items = (((uint64_t) config->population_size) * 2u) + 1u;
+    if (num_items > (SIZE_MAX / BF_PROG_SIZE_BYTES))
+    {
+        bfi_log("Population size and max. BF program size are too large");
+        return -1;
+    }
+
+    size_t alloc_size = ((size_t) num_items) * BF_PROG_SIZE_BYTES;
 
     char sizebuf[64];
     hrsize(alloc_size, sizebuf, sizeof(sizebuf));
@@ -705,15 +721,20 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
     _best_item->program_len = 0u;
     _best_item->text[0] = '\0';
 
-    // Generate initial population of completely random BF programs
-    for (unsigned int i = 0; i < config->population_size; i++)
+    /* Generate initial population of completely random BF programs. This can
+     * take a while for a large population, so stop early on Ctrl-C */
+    for (unsigned int i = 0; (i < config->population_size) && !_stopped; i++)
     {
         bf_program_t *prog = ACTIVE_POP(i);
         prog->program_len = bf_rand_syms(prog->text, BF_MIN_PROG_SIZE, config->max_program_size);
         prog->fitness = _assess_bf_program(prog, _penalize_length || config->always_penalize_length);
     }
 
-    _sort_active_population(config);
+    // If stopped early, the population is incomplete: don't sort it (the main loop won't run)
+    if (!_stopped)
+    {
+        _sort_active_population(config);
+    }
 
 
     unsigned int optgen_count = 0u;  // Number of optimization generations we've done
@@ -758,7 +779,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
             // If all test cases pass, check if we need to do any optimzation passes
             if (0 == config->num_optimization_gens)
             {
-                _stopped = true;
+                _stopped = 1;
             }
             else
             {
@@ -793,7 +814,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
             {
                 if (++optgen_count >= config->num_optimization_gens)
                 {
-                    _stopped = true;
+                    _stopped = 1;
                 }
             }
         }

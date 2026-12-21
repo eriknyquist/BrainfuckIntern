@@ -19,7 +19,8 @@
  * @param  max_output        maximum number of output characters
  * @param  max_instructions  maximum number of instructions to execute.
  *                           0 for infinite.
- * @return -1 if interpretation failed, or max. number of output characters
+ * @return number of output characters produced (0 or more) on success, or -1
+ *         if interpretation failed, or max. number of output characters
  *         exceeded, or max. number of instructions exceeded
  */
 int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t max_output,

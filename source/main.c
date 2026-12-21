@@ -11,6 +11,8 @@
 #include <string.h>
 #include <stdbool.h>
 #include <time.h>
+#include <errno.h>
+#include <limits.h>
 
 #include "portable_getopt.h"
 #include "evolution.h"
@@ -135,17 +137,12 @@ static int _parse_float(char optchar, float *dest)
     char *endptr;
 
     float val = (float)strtod(optarg, &endptr);
-    if (endptr != (optarg + strlen(optarg)))
-    {
-        bfi_log("Please provide a value between 0.0 and 1.0 for -%c option\n\n",
-            optchar);
-        return -1;
-    }
 
-    if ((val < 0.0) || (val > 1.0))
+    /* Reject empty values and trailing text. Written as !(in range) so that
+     * NaN, for which every comparison is false, is rejected too */
+    if ((endptr == optarg) || ('\0' != *endptr) || !((val >= 0.0f) && (val <= 1.0f)))
     {
-        bfi_log("Please provide a value between 0.0 and 1.0 for -%c option\n\n",
-            optchar);
+        bfi_log("Please provide a value between 0.0 and 1.0 for -%c option", optchar);
         return -1;
     }
 
@@ -153,14 +150,35 @@ static int _parse_float(char optchar, float *dest)
     return 0;
 }
 
+// Largest value of an unsigned type that also fits in a long
+#define LONG_LIMIT(u) ((((unsigned long) (u)) > ((unsigned long) LONG_MAX)) ? LONG_MAX : ((long) (u)))
+
 // Parse a signed int from the current 'optarg' string
-static int _parse_int(char optchar, long int *dest)
+// Callers check the lower limit themselves; 'max' is the largest value allowed
+static int _parse_int(char optchar, long int max, long int *dest)
 {
     char *endptr = NULL;
+
+    errno = 0;
     long int intval = strtol(optarg, &endptr, 10);
-    if (endptr == optarg)
+
+    // Reject empty values and trailing text, e.g. "12abc"
+    if ((endptr == optarg) || ('\0' != *endptr))
     {
-        bfi_log("Invalid value provided for -%c option, expected an integer\n", optchar);
+        bfi_log("Invalid value provided for -%c option, expected an integer", optchar);
+        return -1;
+    }
+
+    // ERANGE: the value doesn't fit in a long at all (too large or too small)
+    if (ERANGE == errno)
+    {
+        bfi_log("Invalid value provided for -%c option, out of range", optchar);
+        return -1;
+    }
+
+    if (intval > max)
+    {
+        bfi_log("Invalid value provided for -%c option, maximum is %ld", optchar, max);
         return -1;
     }
 
@@ -302,7 +320,7 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
             case 's':
             {
                 long int popsize = 0;
-                if (_parse_int('s', &popsize) < 0)
+                if (_parse_int('s', LONG_LIMIT(UINT32_MAX), &popsize) < 0)
                 {
                     return -1;
                 }
@@ -314,21 +332,21 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
                     return -1;
                 }
 
-                cfg->population_size = (unsigned int) popsize;
+                cfg->population_size = (uint32_t) popsize;
                 break;
             }
 
             case 'o':
             {
                 long int opt_gens = 0;
-                if (_parse_int('o', &opt_gens) < 0)
+                if (_parse_int('o', INT_MAX, &opt_gens) < 0)
                 {
                     return -1;
                 }
 
                 if (opt_gens < -1)
                 {
-                    bfi_log("Invalid value provided for -o option, must be greater than or equal to -1\n");
+                    bfi_log("Invalid value provided for -o option, must be -1 or greater");
                     return -1;
                 }
 
@@ -339,7 +357,7 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
             case 'l':
             {
                 long int max_len = 0;
-                if (_parse_int('l', &max_len) < 0)
+                if (_parse_int('l', LONG_MAX, &max_len) < 0)
                 {
                     return -1;
                 }
@@ -358,14 +376,14 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
             case 'r':
             {
                 long int lseed = 0;
-                if (_parse_int('r', &lseed) < 0)
+                if (_parse_int('r', LONG_LIMIT(UINT_MAX), &lseed) < 0)
                 {
                     return -1;
                 }
 
                 if (lseed < 0)
                 {
-                    bfi_log("Invalid value provided for -r option, must be greater than 0\n");
+                    bfi_log("Invalid value provided for -r option, must be 0 or greater");
                     return -1;
                 }
 

@@ -134,7 +134,8 @@ int bf_interpret(char *prog, char *input, size_t input_len, char *output, size_t
 
     for(i = 0, ep = 0; prog[i]; i++, ep++)
     {
-        if (ep >= max_instructions)
+        // 0 means no limit
+        if ((max_instructions > 0) && (ep >= max_instructions))
         {
             return -1;
         }
