@@ -85,6 +85,10 @@ uint64_t ms_since_epoch(void);
  * @param format   format string that will b e passed to vprintf
  * @param ...      any arguments for the format string
  */
+#if defined(__GNUC__)
+// Lets GCC/Clang check bfi_log format strings against their arguments, like printf
+__attribute__((format(printf, 1, 2)))
+#endif
 void bfi_log(const char* format, ...);
 
 #endif

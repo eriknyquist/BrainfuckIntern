@@ -651,7 +651,7 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
 
     bfi_log("elitism=%.2f, crossover=%.2f, mutation=%.2f",
             config->elitism, config->crossover, config->mutation);
-    bfi_log("population_size=%u, max_program_size=%u, optimization_generations=%d",
+    bfi_log("population_size=%u, max_program_size=%zu, optimization_generations=%d",
             config->population_size, config->max_program_size,
             config->num_optimization_gens);
 
