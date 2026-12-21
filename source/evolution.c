@@ -34,8 +34,6 @@
 // Size of a single BF program in the population
 #define BF_PROG_SIZE_BYTES (sizeof(bf_program_t) + config->max_program_size + 1u)
 
-#define BF_MIN_PROG_SIZE (2)
-
 // Convert a population index to a pointer to the corresponding BF program
 #define BF_PROG_INDEX(i) ((bf_program_t *) (((uint8_t *) _population) + (BF_PROG_SIZE_BYTES * (i))))
 
@@ -615,9 +613,11 @@ int evolve_bf_program(evolution_testcase_t *testcases, unsigned int num_testcase
         return -1;
     }
 
-    if (2u > config->max_program_size)
+    /* max_program_size is reduced by 1 below to leave room for the null
+     * terminator, and must still fit a program of BF_MIN_PROG_SIZE */
+    if ((size_t) MIN_MAX_PROGRAM_SIZE > config->max_program_size)
     {
-        bfi_log("Max. BF program size must be at least 2");
+        bfi_log("Max. BF program size must be at least %d", MIN_MAX_PROGRAM_SIZE);
         return -1;
     }
 

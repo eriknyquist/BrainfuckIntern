@@ -12,6 +12,13 @@
 #define MAX_TESTCASE_INPUT_SIZE   (128u)
 #define MAX_TESTCASE_OUTPUT_SIZE  (128u)
 
+// Minimum number of BF characters in any generated program
+#define BF_MIN_PROG_SIZE          (2)
+
+/* Smallest allowed evolution_config_t.max_program_size: one byte of
+ * max_program_size is reserved for the null terminator */
+#define MIN_MAX_PROGRAM_SIZE      (BF_MIN_PROG_SIZE + 1)
+
 #include <stdint.h>
 #include <stdbool.h>
 

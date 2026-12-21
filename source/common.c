@@ -50,7 +50,21 @@ uint32_t pcg32_rand(void)
  */
 uint32_t randrange(uint32_t low, uint32_t high)
 {
-    return (pcg32_rand() % (high + 1 - low)) + low;
+    // Empty or single-value range: avoid a modulo by zero
+    if (high <= low)
+    {
+        return low;
+    }
+
+    uint32_t span = high - low + 1u;
+
+    // Full 32-bit range: span wrapped to 0, every value is valid
+    if (0u == span)
+    {
+        return pcg32_rand();
+    }
+
+    return (pcg32_rand() % span) + low;
 }
 
 /**

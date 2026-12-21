@@ -328,9 +328,10 @@ static int _parse_args(evolution_config_t *cfg, int argc, char *argv[])
                     return -1;
                 }
 
-                if (max_len <= 1)
+                if (max_len < MIN_MAX_PROGRAM_SIZE)
                 {
-                    bfi_log("Invalid value provided for -l option, must be 1 or greater\n");
+                    bfi_log("Invalid value provided for -l option, must be %d or greater",
+                            MIN_MAX_PROGRAM_SIZE);
                     return -1;
                 }
 

@@ -32,8 +32,8 @@ uint32_t pcg32_rand(void);
  * Get  random number in specific range
  *
  * @param   low   low end of range
- * @param   high  high end of range
- * @return  random number in specified range
+ * @param   high  high end of range (inclusive)
+ * @return  random number in specified range, or 'low' if high <= low
  */
 uint32_t randrange(uint32_t low, uint32_t high);
 
